@@ -4,12 +4,21 @@
 //   SUPABASE_KEY   the publishable (anon) key; it is public by design, RLS protects the data
 //   SITE_URL       optional; defaults to Netlify's URL variable (the site's main address)
 // Locally, with none of these set, an existing environment.prod.ts is left alone.
-import { existsSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const target = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'environments', 'environment.prod.ts');
+const envDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'environments');
+const target = join(envDir, 'environment.prod.ts');
 const { SUPABASE_URL, SUPABASE_KEY } = process.env;
+
+// The production build replaces environment.ts with environment.prod.ts, but Angular still
+// needs environment.ts to exist. It's git-ignored, so fresh clones (Netlify) start from the example.
+const devEnv = join(envDir, 'environment.ts');
+if (!existsSync(devEnv)) {
+  copyFileSync(join(envDir, 'environment.example.ts'), devEnv);
+  console.log('Created environment.ts from environment.example.ts');
+}
 const SITE_URL = process.env.SITE_URL ?? process.env.URL;
 
 if (!SUPABASE_URL && !SUPABASE_KEY) {
