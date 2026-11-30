@@ -59,7 +59,7 @@ npx supabase functions deploy resolve-url
 
 The web app deploys to Netlify with server-side rendering (an edge function via `@netlify/angular-runtime`). Settings live in the root `netlify.toml`, which sets the base directory to `apps/web` itself.
 
-1. **Supabase project** (once): `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase db push`.
+1. **Supabase project** (once): `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase db push --remote` (without `--remote` the CLI only updates your local database).
 2. **Edge functions and secrets**: see Emails above.
 3. **Netlify site**: import the GitHub repo. Leave the build settings empty or set either Base or Package directory to `apps/web`; `netlify.toml` handles the rest.
 4. **Netlify environment variables**: `SUPABASE_URL` and `SUPABASE_KEY` (publishable key). `SITE_URL` is optional; it defaults to the site's Netlify address. `scripts/write-env.mjs` turns these into `environment.prod.ts` at build time.
