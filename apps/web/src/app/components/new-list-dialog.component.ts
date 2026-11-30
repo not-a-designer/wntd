@@ -2,7 +2,7 @@ import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ListsService } from '../core/lists.service';
-import { OCCASIONS, OCCASION_THEME, type Occasion } from '../core/models';
+import { OCCASIONS, OCCASION_THEME, type Occasion, nextOccasionDate } from '../core/models';
 import { friendlyError } from '../core/supabase.service';
 import { UiService } from '../core/ui.service';
 import { IconComponent } from './icon.component';
@@ -20,18 +20,23 @@ import { IconComponent } from './icon.component';
             <button class="close-btn" type="button" aria-label="Close" (click)="close()"><app-icon name="x" [size]="20" /></button>
           </div>
           <label>
-            What’s it for?
+            Wishlist name
             <input name="title" [(ngModel)]="title" placeholder="Birthday little luxuries" required maxlength="120" />
           </label>
-          <div class="occasions" role="radiogroup" aria-label="Occasion">
-            @for (o of occasions; track o.value) {
-              <button type="button" class="occasion" role="radio" [attr.aria-checked]="occasion === o.value"
-                [class.on]="occasion === o.value" [style.--tint]="theme[o.value].tint" (click)="occasion = o.value">
-                <app-icon [name]="theme[o.value].icon" [size]="18" />
-                {{ o.label }}
-              </button>
-            }
-          </div>
+          @for (group of groups; track group.key) {
+            <div class="group">
+              <span class="eyebrow">{{ group.label }}</span>
+              <div class="occasions" role="radiogroup" [attr.aria-label]="group.label">
+                @for (o of group.items; track o.value) {
+                  <button type="button" class="occasion" role="radio" [attr.aria-checked]="occasion === o.value"
+                    [class.on]="occasion === o.value" [style.--tint]="theme[o.value].tint" (click)="pick(o.value)">
+                    <app-icon [name]="theme[o.value].icon" [size]="18" />
+                    {{ o.label }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
           <label>Date (optional) <input name="date" type="date" [(ngModel)]="eventDate" /></label>
           @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
           <button class="btn btn-olive btn-block" type="submit" [disabled]="busy() || !title.trim()">
@@ -43,7 +48,8 @@ import { IconComponent } from './icon.component';
     }
   `,
   styles: `
-    .occasions { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .group { display: grid; gap: 8px; }
+    .occasions { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
     .occasion {
       display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm);
       border: 1px solid var(--line); background: var(--surface); font: inherit; font-size: 0.8125rem; cursor: pointer; color: var(--ink);
@@ -56,8 +62,13 @@ export class NewListDialogComponent {
   private readonly lists = inject(ListsService);
   private readonly router = inject(Router);
 
-  protected readonly occasions = OCCASIONS;
+  protected readonly groups = [
+    { key: 'moment', label: 'Life moments', items: OCCASIONS.filter((o) => o.group === 'moment') },
+    { key: 'holiday', label: 'Holidays', items: OCCASIONS.filter((o) => o.group === 'holiday') },
+  ];
   protected readonly theme = OCCASION_THEME;
+  /** The date we filled in for a fixed-date holiday, so we only replace our own suggestion. */
+  private suggestedDate = '';
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected title = '';
@@ -70,9 +81,19 @@ export class NewListDialogComponent {
         this.title = '';
         this.occasion = 'birthday';
         this.eventDate = '';
+        this.suggestedDate = '';
         this.error.set('');
       });
     });
+  }
+
+  /** Choose an occasion; Christmas and Valentine's Day fill in their next date unless one was typed. */
+  pick(o: Occasion) {
+    this.occasion = o;
+    if (!this.eventDate || this.eventDate === this.suggestedDate) {
+      this.suggestedDate = nextOccasionDate(o);
+      this.eventDate = this.suggestedDate;
+    }
   }
 
   close() {

@@ -2,7 +2,7 @@
 -- Checks that surprise mode and list privacy are enforced in the database.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 -- Users: owner, friend, stranger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -66,6 +66,12 @@ select ok(
 -- 8. Strangers cannot read someone else's list directly.
 select pg_temp.act_as('a0000000-0000-4000-8000-000000000003');
 select is((select count(*) from public.lists)::int, 0, 'stranger reads no lists through the table');
+
+-- 9a. Signed-in users can create a list and read it straight back (insert ... returning), as the app does.
+select pg_temp.act_as('a0000000-0000-4000-8000-000000000003');
+select lives_ok($$ insert into public.lists (title, occasion) values ('Stranger list', 'hanukkah') returning id $$,
+  'a user can create a list and read it back');
+select is((select count(*) from public.lists)::int, 1, 'the new owner sees only their own list');
 
 -- 9. The owner in surprise mode sees a count, not the details.
 select pg_temp.act_as('a0000000-0000-4000-8000-000000000001');

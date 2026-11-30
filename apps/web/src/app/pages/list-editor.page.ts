@@ -144,13 +144,18 @@ import { environment } from '../../environments/environment';
               <h2 id="settings-title">List settings</h2>
               <button class="close-btn" type="button" aria-label="Close" (click)="showSettings.set(false)"><app-icon name="x" [size]="20" /></button>
             </div>
-            <label>Name <input name="title" [(ngModel)]="settings.title" required maxlength="120" /></label>
+            <label>Wishlist name <input name="title" [(ngModel)]="settings.title" required maxlength="120" /></label>
             <label>Description <textarea name="desc" rows="2" [(ngModel)]="settings.description" maxlength="2000"></textarea></label>
             <div class="grid-2">
               <label>
                 Occasion
                 <select name="occasion" [(ngModel)]="settings.occasion">
-                  @for (o of occasions; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                  <optgroup label="Life moments">
+                    @for (o of moments; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                  </optgroup>
+                  <optgroup label="Holidays">
+                    @for (o of holidays; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                  </optgroup>
                 </select>
               </label>
               <label>Date <input name="date" type="date" [(ngModel)]="settings.event_date" /></label>
@@ -216,7 +221,8 @@ export class ListEditorPage {
   /** ?add=<url> from the share target or extension. */
   readonly add = input<string>();
 
-  protected readonly occasions = OCCASIONS;
+  protected readonly moments = OCCASIONS.filter((o) => o.group === 'moment');
+  protected readonly holidays = OCCASIONS.filter((o) => o.group === 'holiday');
   protected readonly theme = OCCASION_THEME;
   protected readonly label = occasionLabel;
   protected readonly shop = shopName;
