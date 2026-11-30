@@ -40,6 +40,21 @@ npm run fn:serve            # resolve-url edge function, in a second terminal
 Seed accounts are listed at the top of `supabase/seed.sql`. A shared demo list is at `/l/demo-birthday`.
 Emails (magic links) go to the local mail catcher at http://127.0.0.1:54324.
 
+## Emails
+
+Guests who reserve without an account get a confirmation email with their cancel link. The web app calls the `reserve-item` edge function, which runs the `reserve_item()` RPC as the caller and then sends the email.
+
+- **Locally** emails go to Mailpit at http://127.0.0.1:54324. No setup needed.
+- **In production** set the secrets from `supabase/functions/.env.example` (a [Resend](https://resend.com) API key, the sender address and the site URL), then deploy:
+
+```powershell
+npx supabase secrets set --env-file supabase/functions/.env
+npx supabase functions deploy reserve-item --no-verify-jwt
+npx supabase functions deploy resolve-url
+```
+
+`reserve-item` runs without the gateway's JWT check because guests have no account; it never uses the service role to reserve, only to read the reservation back for the email.
+
 ## Tests
 
 ```powershell

@@ -465,6 +465,12 @@
     // },
   },
 
+  // Per-function settings. reserve-item is called by guests without an account,
+  // so the gateway JWT check is off; the function runs the RPC as the caller.
+  "functions": {
+    "reserve-item": { "verify_jwt": false }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

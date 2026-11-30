@@ -2,56 +2,44 @@ import { Component, OnInit, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { type ItemDraft, PRIORITIES } from '../core/models';
 
-/** Edit the details of a wish. Used for links we resolved, manual entries and edits. */
+/** Edit the details of a wish. Shown inside a dialog. */
 @Component({
   selector: 'app-item-form',
   imports: [FormsModule],
   template: `
-    <form class="card stack item-form" (ngSubmit)="submit()">
-      @if (note()) {
-        <p class="banner small">{{ note() }}</p>
-      }
-      <div class="layout">
-        <div class="preview">
-          @if (model.image_url) {
-            <img [src]="model.image_url" alt="" referrerpolicy="no-referrer" />
-          } @else {
-            <div class="noimg muted small">No image</div>
-          }
-        </div>
-        <div class="stack">
-          <label>What is it? <input name="title" [(ngModel)]="model.title" required maxlength="300" /></label>
-          <div class="grid-2">
-            <label>Price <input name="price" type="number" min="0" step="0.01" [(ngModel)]="model.price" /></label>
-            <label>
-              Currency
-              <select name="currency" [(ngModel)]="model.currency">
-                <option [ngValue]="null">–</option>
-                @for (c of currencies; track c) {
-                  <option [ngValue]="c">{{ c }}</option>
-                }
-              </select>
-            </label>
-          </div>
-          <label>Link <input name="url" type="url" [(ngModel)]="model.url" placeholder="https://" /></label>
-          <label>Image link <input name="image" type="url" [(ngModel)]="model.image_url" placeholder="https://" /></label>
-        </div>
+    <form class="stack" (ngSubmit)="submit()">
+      @if (note()) { <p class="banner warm small">{{ note() }}</p> }
+      <div class="top">
+        @if (model.image_url) {
+          <img [src]="model.image_url" alt="" referrerpolicy="no-referrer" />
+        }
+        <label class="grow">What is it? <input name="title" [(ngModel)]="model.title" required maxlength="300" /></label>
       </div>
+      <div class="grid-2">
+        <label>Price <input name="price" type="number" min="0" step="0.01" [(ngModel)]="model.price" placeholder="0.00" /></label>
+        <label>
+          Currency
+          <select name="currency" [(ngModel)]="model.currency">
+            <option [ngValue]="null">–</option>
+            @for (c of currencies; track c) { <option [ngValue]="c">{{ c }}</option> }
+          </select>
+        </label>
+      </div>
+      <label>Link <input name="url" type="url" [(ngModel)]="model.url" placeholder="https://" /></label>
+      <label>Image link <input name="image" type="url" [(ngModel)]="model.image_url" placeholder="https://" /></label>
       <label>Notes for givers <textarea name="notes" rows="2" [(ngModel)]="model.notes" maxlength="1000" placeholder="Size, colour, model…"></textarea></label>
       <div class="grid-2">
         <label>How many? <input name="quantity" type="number" min="1" max="99" [(ngModel)]="model.quantity" /></label>
         <label>
           Priority
           <select name="priority" [(ngModel)]="model.priority">
-            @for (p of priorities; track p.value) {
-              <option [ngValue]="p.value">{{ p.label }}</option>
-            }
+            @for (p of priorities; track p.value) { <option [ngValue]="p.value">{{ p.label }}</option> }
           </select>
         </label>
       </div>
       <div class="row">
         <label class="check"><input type="checkbox" name="fav" [(ngModel)]="model.favourite" /> Favourite</label>
-        <label class="check"><input type="checkbox" name="similar" [(ngModel)]="model.similar_ok" /> Something similar is fine</label>
+        <label class="check"><input type="checkbox" name="similar" [(ngModel)]="model.similar_ok" /> Similar is fine</label>
         <label class="check"><input type="checkbox" name="used" [(ngModel)]="model.second_hand_ok" /> Second-hand is fine</label>
       </div>
       <div class="row">
@@ -61,11 +49,9 @@ import { type ItemDraft, PRIORITIES } from '../core/models';
     </form>
   `,
   styles: `
-    .item-form { margin: 16px 0; }
-    .layout { display: grid; gap: 16px; grid-template-columns: 160px 1fr; }
-    @media (max-width: 560px) { .layout { grid-template-columns: 1fr; } }
-    .preview img, .noimg { width: 160px; height: 160px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
-    .noimg { display: grid; place-items: center; }
+    .top { display: flex; gap: 14px; align-items: flex-end; }
+    .top img { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; background: var(--sage); flex: none; }
+    .grow { flex: 1; }
   `,
 })
 export class ItemFormComponent implements OnInit {

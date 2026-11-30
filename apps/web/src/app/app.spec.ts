@@ -10,11 +10,12 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('renders the brand and a sign-in link when signed out', async () => {
+  it('renders the public layout with the logo and a sign-in link when signed out', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.brand')?.textContent).toContain('WNTD');
-    expect(el.textContent).toContain('Sign in');
+    expect(el.querySelector('.logo')?.textContent).toContain('wntd');
+    expect(el.querySelector('.public-top')?.textContent).toContain('Sign in');
+    expect(el.querySelector('.sidebar')).toBeNull();
   });
 });

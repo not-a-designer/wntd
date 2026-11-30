@@ -120,6 +120,8 @@ export interface ReserveResult {
   reservation_id: string;
   cancel_token: string;
   delivery_address: string | null;
+  /** Set when a confirmation email with the cancel link went to a guest. */
+  emailed_to?: string | null;
 }
 
 /** What resolve-url returns (mirrors @wntd/extractor ProductData). */
@@ -138,4 +140,41 @@ export interface ResolvedProduct {
 
 export function occasionLabel(o: Occasion): string {
   return OCCASIONS.find((x) => x.value === o)?.label ?? 'Wishlist';
+}
+
+/** Colour and icon per occasion, matching the design's pastel list headers. */
+export const OCCASION_THEME: Record<Occasion, { tint: string; dot: string; icon: string }> = {
+  birthday: { tint: 'var(--tint-pink)', dot: '#df8f78', icon: 'cake' },
+  housewarming: { tint: 'var(--tint-sage)', dot: '#93a177', icon: 'home' },
+  christmas: { tint: 'var(--tint-lilac)', dot: '#b293c0', icon: 'sparkle' },
+  wedding: { tint: 'var(--tint-peach)', dot: '#d9a27f', icon: 'heart' },
+  baby: { tint: 'var(--tint-mist)', dot: '#8fa9b3', icon: 'baby' },
+  graduation: { tint: 'var(--tint-sand)', dot: '#b8a37f', icon: 'cap' },
+  other: { tint: 'var(--sage)', dot: '#a5ae85', icon: 'gift' },
+};
+
+export interface ListSummary extends WishList {
+  item_count: number;
+}
+
+export interface RecentItem extends Item {
+  list: { id: string; title: string; occasion: Occasion };
+}
+
+/** "etsy.com" from a product URL, shown where the design shows a brand. */
+export function shopName(url: string | null | undefined): string {
+  if (!url) return '';
+  try {
+    return new URL(url).hostname.replace(/^(www\d?|m)\./, '');
+  } catch {
+    return '';
+  }
+}
+
+/** "AUG 24" style badge for an event date (YYYY-MM-DD). */
+export function dateBadge(date: string | null): string {
+  if (!date) return '';
+  const [, m, d] = date.split('-').map(Number);
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  return `${months[m - 1]} ${String(d).padStart(2, '0')}`;
 }

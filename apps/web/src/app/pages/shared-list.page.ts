@@ -3,98 +3,111 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { IconComponent } from '../components/icon.component';
 import { AuthService } from '../core/auth.service';
 import { ListsService } from '../core/lists.service';
-import { PRIORITIES, type ReserveResult, type SharedItem, type SharedView, occasionLabel } from '../core/models';
+import { OCCASION_THEME, PRIORITIES, type ReserveResult, type SharedItem, type SharedView, occasionLabel, shopName } from '../core/models';
 import { SupabaseService, friendlyError } from '../core/supabase.service';
 import { environment } from '../../environments/environment';
 
 /** The list as friends and family see it, at /l/:token. Rendered on the server for link previews. */
 @Component({
   selector: 'app-shared-list',
-  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe],
+  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, IconComponent],
   template: `
     @if (notFound()) {
-      <div class="card empty">
+      <div class="empty-state">
+        <app-icon name="gift" [size]="28" />
         <h1>List not found</h1>
-        <p class="muted">The link may be wrong, or the owner made this list private.</p>
+        <p>The link may be wrong, or the owner made this list private.</p>
         <a class="btn" routerLink="/">Go to WNTD</a>
       </div>
     } @else if (view(); as v) {
-      <header class="head">
-        <div class="chips">
-          <span class="chip">{{ label(v.list.occasion) }}</span>
-          @if (v.list.event_date) {
-            <span class="chip">{{ v.list.event_date | date: 'longDate' }}</span>
+      <header class="page-head">
+        <p class="eyebrow">
+          {{ v.list.owner_name ? 'A wishlist from ' + v.list.owner_name : 'A wishlist' }} · {{ label(v.list.occasion) }}
+          @if (v.list.event_date) { · {{ v.list.event_date | date: 'MMM d, y' }} }
+        </p>
+        <h1>{{ v.list.title }}</h1>
+        <div class="row spread">
+          <p class="lead">{{ v.list.description || 'Pick something, reserve it, and the surprise stays safe.' }}</p>
+          @if (v.list.group_gift_url) {
+            <a class="btn btn-olive btn-small" [href]="v.list.group_gift_url" target="_blank" rel="noopener nofollow">
+              <app-icon name="gift" [size]="14" /> Chip in to the group gift
+            </a>
           }
         </div>
-        <h1>{{ v.list.title }}</h1>
-        <p class="muted">{{ v.list.owner_name ? v.list.owner_name + '’s wishlist' : 'A wishlist' }}</p>
-        @if (v.list.description) {
-          <p>{{ v.list.description }}</p>
-        }
-        @if (v.list.group_gift_url) {
-          <a class="btn btn-ghost" [href]="v.list.group_gift_url" target="_blank" rel="noopener nofollow">Chip in to the group gift</a>
-        }
       </header>
 
       @if (v.viewer_is_owner) {
         <p class="banner">
-          This is your list.
-          @if (v.surprise_hidden) { Surprise mode is on, so reservations are hidden from you. }
-          <a [routerLink]="['/lists', v.list.id]">Edit it</a>
+          <app-icon name="eye" [size]="18" />
+          <span>
+            This is how your list looks to givers.
+            @if (v.surprise_hidden) { Surprise mode is on, so reservations are hidden from you. }
+            <a [routerLink]="['/lists', v.list.id]">Edit your list</a>
+          </span>
+        </p>
+      } @else if (!v.list.archived) {
+        <p class="banner">
+          <app-icon name="gift" [size]="18" />
+          <span>Reserve a gift so nobody doubles up. {{ v.list.owner_name ?? 'They' }} won’t see who picked what.</span>
         </p>
       }
       @if (v.list.archived) {
-        <p class="banner">This list is archived, so gifts can no longer be reserved.</p>
+        <p class="banner warm"><app-icon name="lock" [size]="18" /><span>This list is archived, so gifts can no longer be reserved.</span></p>
       }
 
-      <div class="cards">
-        @for (item of v.items; track item.id) {
-          <article class="card item-card" [class.reserved]="isGone(item)">
-            <div class="thumb">
+      <div class="section-head">
+        <h2>The wish edit <span class="count">{{ v.items.length }}</span></h2>
+      </div>
+
+      <div class="tiles">
+        @for (item of v.items; track item.id; let i = $index) {
+          <article class="tile">
+            <div [class]="'art tint-' + (i % 4)" [class.taken]="isGone(item)">
               @if (item.image_url) {
                 <img [src]="item.image_url" alt="" loading="lazy" referrerpolicy="no-referrer" />
               } @else {
-                {{ item.title.charAt(0) }}
+                <span class="initial">{{ item.title.charAt(0) }}</span>
               }
+              @if (item.favourite) {
+                <span class="corner icon-btn fav" title="A favourite"><app-icon name="heart" [size]="16" /></span>
+              }
+              <span class="tag chip">
+                <span class="dot" [style.background]="dot()"></span>
+                @if (item.my_reservation) { You’re giving this }
+                @else if (item.bought_elsewhere) { Already received }
+                @else if (remaining(item) === 0) { Reserved }
+                @else if (item.priority === 1) { Must have }
+                @else if (item.quantity > 1) { {{ remaining(item) ?? item.quantity }} of {{ item.quantity }} wanted }
+                @else { {{ label(v.list.occasion) }} }
+              </span>
             </div>
-            <div class="body">
-              <div class="chips">
-                @if (item.favourite) { <span class="chip accent">Favourite</span> }
-                @if (item.priority === 1) { <span class="chip accent">Must have</span> }
-                @if (item.quantity > 1) { <span class="chip">Wants {{ item.quantity }}</span> }
-                @if (item.similar_ok) { <span class="chip">Similar is fine</span> }
-                @if (item.second_hand_ok) { <span class="chip">Second-hand OK</span> }
-              </div>
-              <span class="title">{{ item.title }}</span>
-              @if (item.price !== null) {
-                <span>{{ item.price | currency: (item.currency ?? 'USD') }}</span>
-              }
-              @if (item.notes) { <span class="muted small">{{ item.notes }}</span> }
-              @if (item.my_reservation) {
-                <span class="chip good">You reserved {{ item.my_reservation.quantity > 1 ? item.my_reservation.quantity : 'this' }}</span>
-              } @else if (item.bought_elsewhere) {
-                <span class="chip good">Already received</span>
-              } @else if (remaining(item) === 0) {
-                <span class="chip good">Reserved</span>
-              } @else if (item.reserved_quantity) {
-                <span class="small muted">{{ remaining(item) }} of {{ item.quantity }} still wanted</span>
-              }
+            <div class="meta">
+              <span class="brand">{{ shop(item.url) }}</span>
+              @if (item.price !== null) { <span class="price">{{ item.price | currency: (item.currency ?? 'USD') }}</span> }
             </div>
+            <span class="title">{{ item.title }}</span>
+            @if (item.notes) { <span class="note">{{ item.notes }}</span> }
+            @if (item.similar_ok || item.second_hand_ok) {
+              <span class="note">{{ item.similar_ok ? 'Something similar is fine' : '' }}{{ item.similar_ok && item.second_hand_ok ? ' · ' : '' }}{{ item.second_hand_ok ? 'Second-hand is fine' : '' }}</span>
+            }
             <div class="actions">
-              @if (item.url) {
-                <a class="btn btn-ghost btn-small" [href]="item.url" target="_blank" rel="noopener nofollow sponsored">View in shop</a>
-              }
               @if (item.my_reservation) {
-                <button class="link small" type="button" (click)="cancelMine(item)">Cancel my reservation</button>
+                <button class="btn btn-ghost btn-small" type="button" (click)="cancelMine(item)">Cancel my reservation</button>
               } @else if (canReserve(item)) {
-                <button class="btn btn-small" type="button" (click)="openReserve(item)">Reserve</button>
+                <button class="btn btn-small" type="button" (click)="openReserve(item)"><app-icon name="gift" [size]="14" /> Reserve</button>
+              }
+              @if (item.url) {
+                <a class="btn btn-ghost btn-small" [href]="item.url" target="_blank" rel="noopener nofollow sponsored">
+                  View in shop <app-icon name="external" [size]="13" />
+                </a>
               }
             </div>
           </article>
         } @empty {
-          <p class="muted">Nothing on this list yet.</p>
+          <div class="empty-state"><p>Nothing on this list yet.</p></div>
         }
       </div>
     } @else {
@@ -103,37 +116,46 @@ import { environment } from '../../environments/environment';
 
     @if (reserving(); as item) {
       <div class="overlay" (click)="closeReserve()">
-        <div class="card dialog stack" role="dialog" aria-modal="true" aria-labelledby="reserve-title" (click)="$event.stopPropagation()">
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="reserve-title" (click)="$event.stopPropagation()">
           @if (result(); as r) {
-            <h2 id="reserve-title">It’s yours to give</h2>
+            <div class="dialog-head">
+              <h2 id="reserve-title">It’s yours to give.</h2>
+              <button class="close-btn" type="button" aria-label="Close" (click)="closeReserve()"><app-icon name="x" [size]="20" /></button>
+            </div>
             <p>“{{ item.title }}” is reserved, and nobody else can take it.</p>
             @if (r.delivery_address) {
-              <div class="banner good small"><strong>Delivery address</strong><br />{{ r.delivery_address }}</div>
+              <div class="banner"><app-icon name="home" [size]="18" /><span><strong>Delivery address</strong><br />{{ r.delivery_address }}</span></div>
             }
-            @if (!auth.user()) {
-              <p class="small muted">
-                Keep this link if you change your mind:
-                <a [href]="cancelUrl(r)">{{ cancelUrl(r) }}</a>
-              </p>
+            @if (r.emailed_to) {
+              <p class="banner"><app-icon name="mail" [size]="18" /><span>We emailed your confirmation and cancel link to <strong>{{ r.emailed_to }}</strong>.</span></p>
+            } @else if (!auth.user()) {
+              <p class="small muted">Keep this link in case you change your mind: <a [href]="cancelUrl(r)">{{ cancelUrl(r) }}</a></p>
             }
-            <button class="btn" type="button" (click)="closeReserve()">Done</button>
+            <button class="btn btn-olive btn-block" type="button" (click)="closeReserve()">Done</button>
           } @else {
-            <h2 id="reserve-title">Reserve “{{ item.title }}”</h2>
-            <p class="small muted">Others will see it as taken. {{ view()?.list?.owner_name ?? 'The owner' }} won’t know it was you.</p>
+            <div class="dialog-head">
+              <h2 id="reserve-title">Reserve this gift?</h2>
+              <button class="close-btn" type="button" aria-label="Close" (click)="closeReserve()"><app-icon name="x" [size]="20" /></button>
+            </div>
+            <p class="muted small">“{{ item.title }}” will show as taken to everyone else. {{ view()?.list?.owner_name ?? 'The owner' }} won’t know it was you.</p>
             <form class="stack" (ngSubmit)="reserve(item)">
               @if (remaining(item)! > 1) {
                 <label>How many? <input name="qty" type="number" min="1" [max]="remaining(item)" [(ngModel)]="qty" /></label>
               }
               @if (!auth.user()) {
-                <label>Your name <input name="name" [(ngModel)]="guestName" autocomplete="name" maxlength="80" /></label>
-                <label>Your email (for your cancel link) <input name="email" type="email" [(ngModel)]="guestEmail" autocomplete="email" required /></label>
+                <label>Your name <input name="name" [(ngModel)]="guestName" autocomplete="name" maxlength="80" placeholder="So they can thank you later" /></label>
+                <label>
+                  Your email
+                  <input name="email" type="email" [(ngModel)]="guestEmail" autocomplete="email" required placeholder="you@example.com" />
+                  <span class="hint">We’ll send your confirmation and a link to cancel. Nothing else.</span>
+                </label>
               }
-              <label>Message (optional, shown after the event) <textarea name="msg" rows="2" [(ngModel)]="message" maxlength="500"></textarea></label>
+              <label>A note for later (optional) <textarea name="msg" rows="2" [(ngModel)]="message" maxlength="500" placeholder="Shown to them after the big day"></textarea></label>
               @if (reserveError()) { <p class="error" role="alert">{{ reserveError() }}</p> }
-              <div class="row">
-                <button class="btn" type="submit" [disabled]="busy()">Reserve</button>
-                <button class="btn btn-ghost" type="button" (click)="closeReserve()">Cancel</button>
-              </div>
+              <button class="btn btn-block" type="submit" [disabled]="busy()">
+                <app-icon name="gift" [size]="16" /> {{ busy() ? 'Reserving…' : 'Reserve it' }}
+              </button>
+              <p class="dialog-foot">A little wish goes a long way.</p>
             </form>
           }
         </div>
@@ -141,8 +163,8 @@ import { environment } from '../../environments/environment';
     }
   `,
   styles: `
-    .head { margin: 8px 0 20px; display: grid; gap: 6px; justify-items: start; }
-    .empty { text-align: center; display: grid; gap: 8px; justify-items: center; padding: 40px; }
+    .fav { color: var(--accent); }
+    .banner app-icon { margin-top: 1px; color: var(--good); }
   `,
 })
 export class SharedListPage {
@@ -157,6 +179,8 @@ export class SharedListPage {
   readonly token = input.required<string>();
 
   protected readonly label = occasionLabel;
+  protected readonly shop = shopName;
+  protected readonly dot = computed(() => OCCASION_THEME[this.view()?.list.occasion ?? "other"].dot);
   protected readonly view = signal<SharedView | null>(null);
   protected readonly notFound = signal(false);
   protected readonly reserving = signal<SharedItem | null>(null);
@@ -256,7 +280,6 @@ export class SharedListPage {
         message: this.message.trim() || undefined,
       });
       this.result.set(r);
-      // TODO: email guests their cancel link (Supabase function + email provider).
     } catch (e) {
       this.reserveError.set(friendlyError(e));
     } finally {

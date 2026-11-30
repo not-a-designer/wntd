@@ -1,9 +1,11 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import type {
   EditorView,
   Item,
   ItemDraft,
+  ListSummary,
   Occasion,
+  RecentItem,
   ReserveResult,
   ResolvedProduct,
   SharedView,
@@ -14,6 +16,35 @@ import { SupabaseService } from './supabase.service';
 @Injectable({ providedIn: 'root' })
 export class ListsService {
   private readonly sb = inject(SupabaseService).client;
+
+  /** The signed-in user's lists with item counts; the sidebar and overview read this. */
+  readonly mine = signal<ListSummary[]>([]);
+
+  async refreshMine(): Promise<ListSummary[]> {
+    const { data, error } = await this.sb
+      .from('lists')
+      .select('*, items(count)')
+      .order('archived_at', { ascending: true, nullsFirst: true })
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    const lists = (data as (WishList & { items: { count: number }[] })[]).map(({ items, ...l }) => ({
+      ...l,
+      item_count: items?.[0]?.count ?? 0,
+    }));
+    this.mine.set(lists);
+    return lists;
+  }
+
+  /** Newest wishes across all lists the user can edit or follow. */
+  async recentItems(limit = 8): Promise<RecentItem[]> {
+    const { data, error } = await this.sb
+      .from('items')
+      .select('*, list:lists(id, title, occasion)')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    return data as RecentItem[];
+  }
 
   // ---- Lists ----
 
@@ -89,16 +120,12 @@ export class ListsService {
     itemId: string,
     opts: { quantity: number; guestName?: string; guestEmail?: string; message?: string },
   ): Promise<ReserveResult> {
-    const { data, error } = await this.sb.rpc('reserve_item', {
-      p_token: token,
-      p_item_id: itemId,
-      p_quantity: opts.quantity,
-      p_guest_name: opts.guestName ?? null,
-      p_guest_email: opts.guestEmail ?? null,
-      p_message: opts.message ?? null,
+    // The reserve-item function runs the reserve_item RPC as this caller, then emails guests their cancel link.
+    const { data, error } = await this.sb.functions.invoke<ReserveResult>('reserve-item', {
+      body: { token, itemId, ...opts },
     });
-    if (error) throw error;
-    return data as ReserveResult;
+    if (error) throw await functionError(error);
+    return data!;
   }
 
   async cancelReservation(cancelToken: string): Promise<boolean> {
@@ -113,7 +140,21 @@ export class ListsService {
     const { data, error } = await this.sb.functions.invoke<{ product: ResolvedProduct }>('resolve-url', {
       body: { url },
     });
-    if (error) throw error;
+    if (error) throw await functionError(error);
     return data!.product;
   }
+}
+
+/** Edge functions answer errors as JSON { error }; surface that message instead of "non-2xx status". */
+async function functionError(error: unknown): Promise<Error> {
+  const response = (error as { context?: Response }).context;
+  if (response && typeof response.json === 'function') {
+    try {
+      const body = await response.json();
+      if (body?.error) return new Error(body.error);
+    } catch {
+      // not JSON
+    }
+  }
+  return error instanceof Error ? error : new Error(String(error));
 }

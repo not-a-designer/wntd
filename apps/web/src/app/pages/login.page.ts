@@ -9,10 +9,11 @@ import { friendlyError } from '../core/supabase.service';
   imports: [FormsModule],
   template: `
     <div class="card login">
-      <h1>{{ mode() === 'signup' ? 'Create your account' : 'Sign in to WNTD' }}</h1>
+      <p class="eyebrow">{{ mode() === 'signup' ? 'A little space for joy' : 'Welcome back' }}</p>
+      <h1>{{ mode() === 'signup' ? 'Make room for a wish.' : 'Sign in to wntd.' }}</h1>
 
       @if (sent()) {
-        <p class="banner good">Check your inbox: we sent a sign-in link to <strong>{{ email }}</strong>.</p>
+        <p class="banner">Check your inbox: we sent a sign-in link to <strong>{{ email }}</strong>.</p>
       } @else {
         <button class="btn btn-ghost" type="button" (click)="google()">Continue with Google</button>
         <p class="or muted small">or</p>
@@ -52,9 +53,11 @@ import { friendlyError } from '../core/supabase.service';
     </div>
   `,
   styles: `
-    .login { max-width: 420px; margin: 32px auto; display: grid; gap: 12px; }
-    .or { text-align: center; margin: 0; }
-    .switch { justify-content: center; }
+    .login { max-width: 440px; margin: 24px auto; display: grid; gap: 14px; padding: 32px; border-radius: var(--radius-lg); }
+    .login h1 { font-size: 2rem; margin-bottom: 6px; }
+    .or { text-align: center; margin: 0; display: flex; align-items: center; gap: 12px; }
+    .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+    .switch { justify-content: center; gap: 16px; color: var(--muted); }
   `,
 })
 export class LoginPage {

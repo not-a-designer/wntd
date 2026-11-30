@@ -3,81 +3,158 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
-import { ItemFormComponent, emptyDraft } from '../components/item-form.component';
+import { IconComponent } from '../components/icon.component';
+import { ItemFormComponent } from '../components/item-form.component';
 import { ListsService } from '../core/lists.service';
-import { type EditorItem, type EditorView, type ItemDraft, OCCASIONS, PRIORITIES, type WishList, occasionLabel } from '../core/models';
+import { type EditorItem, type EditorView, type ItemDraft, OCCASIONS, OCCASION_THEME, PRIORITIES, type WishList, occasionLabel, shopName } from '../core/models';
 import { friendlyError } from '../core/supabase.service';
+import { UiService } from '../core/ui.service';
 import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-list-editor',
-  imports: [FormsModule, RouterLink, ItemFormComponent, CurrencyPipe, DatePipe],
+  imports: [FormsModule, RouterLink, ItemFormComponent, CurrencyPipe, DatePipe, IconComponent],
   template: `
-    <a routerLink="/lists" class="muted small">← My lists</a>
-
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
     @if (view(); as v) {
-      <header class="head">
-        <div>
-          <div class="chips">
-            <span class="chip">{{ label(v.list.occasion) }}</span>
-            @if (v.list.event_date) {
-              <span class="chip">{{ v.list.event_date | date: 'mediumDate' }}</span>
-            }
+      <header class="page-head">
+        <p class="eyebrow">
+          <a routerLink="/lists" class="crumb">Overview</a> · {{ label(v.list.occasion) }}
+          @if (v.list.event_date) { · {{ v.list.event_date | date: 'MMM d, y' }} }
+        </p>
+        <h1>{{ v.list.title }}</h1>
+        <div class="row spread">
+          <p class="lead">{{ v.list.description || 'Thoughtful little hints for the people who love you.' }}</p>
+          <span class="small muted row status">
             @if (v.list.archived_at) {
-              <span class="chip accent">Archived</span>
+              Archived
+            } @else if (v.list.surprise_mode) {
+              <app-icon name="eye" [size]="14" /> Surprise mode on
             }
-            @if (v.list.surprise_mode && !v.list.archived_at) {
-              <span class="chip good">Surprise mode on</span>
-            }
-          </div>
-          <h1>{{ v.list.title }}</h1>
-          @if (v.list.description) {
-            <p class="muted">{{ v.list.description }}</p>
-          }
-        </div>
-        <div class="share card">
-          <span class="small muted">Share link</span>
-          <div class="row">
-            <input readonly [value]="shareUrl()" aria-label="Share link" (focus)="$any($event.target).select()" />
-            <button class="btn btn-small" type="button" (click)="copyLink()">{{ copied() ? 'Copied' : 'Copy' }}</button>
-          </div>
-          <div class="row small">
-            <a [href]="shareUrl()" target="_blank" rel="noopener">Preview as a guest</a>
-            <button class="link" type="button" (click)="showSettings.set(!showSettings())">List settings</button>
-          </div>
+            · <app-icon name="lock" [size]="14" /> {{ v.list.visibility === 'private' ? 'Only people you add' : 'Anyone with the link' }}
+          </span>
         </div>
       </header>
 
+      <div class="share">
+        <app-icon name="link" [size]="16" class="muted" />
+        <input readonly [value]="shareUrl()" aria-label="Share link" (focus)="$any($event.target).select()" />
+        <button class="btn btn-soft btn-small" type="button" (click)="copyLink()">
+          <app-icon [name]="copied() ? 'check' : 'copy'" [size]="14" /> {{ copied() ? 'Copied' : 'Copy link' }}
+        </button>
+        <a class="btn btn-ghost btn-small" [href]="shareUrl()" target="_blank" rel="noopener"><app-icon name="eye" [size]="14" /> Preview</a>
+        <button class="btn btn-ghost btn-small" type="button" (click)="openSettings()"><app-icon name="sliders" [size]="14" /> Settings</button>
+      </div>
+
       @if (v.surprise_hidden) {
-        <p class="banner good">
-          @if (v.reservation_count) {
-            {{ v.reservation_count }} {{ v.reservation_count === 1 ? 'gift has' : 'gifts have' }} been reserved.
-          } @else {
-            Nothing reserved yet.
-          }
-          Surprise mode hides which ones. Archive the list after the event to see who gave what.
+        <p class="banner">
+          <app-icon name="gift" [size]="18" />
+          <span>
+            @if (v.reservation_count) {
+              <strong>{{ v.reservation_count }} {{ v.reservation_count === 1 ? 'gift has' : 'gifts have' }} been reserved.</strong>
+            } @else {
+              <strong>Nothing reserved yet.</strong>
+            }
+            Surprise mode keeps which ones a secret. Archive the list after the big day to see who gave what.
+          </span>
         </p>
       }
 
+      <div class="section-head">
+        <h2>The wish edit <span class="count">{{ v.items.length }}</span></h2>
+        @if (!v.list.archived_at) {
+          <button class="btn btn-small" type="button" (click)="ui.openAddGift({ listId: v.list.id })">
+            <app-icon name="plus" [size]="14" /> Add a gift
+          </button>
+        }
+      </div>
+
+      @if (v.items.length === 0) {
+        <div class="empty-state">
+          <app-icon name="heart" [size]="26" />
+          <p>Nothing here yet. Paste a link from any shop, or use the extension as you browse.</p>
+          <button class="btn" type="button" (click)="ui.openAddGift({ listId: v.list.id })">Add your first gift</button>
+        </div>
+      }
+
+      <div class="tiles">
+        @for (item of v.items; track item.id; let i = $index, last = $last) {
+          <article class="tile">
+            <div [class]="'art tint-' + (i % 4)" [class.taken]="item.bought_elsewhere">
+              @if (item.image_url) {
+                <img [src]="item.image_url" alt="" loading="lazy" referrerpolicy="no-referrer" />
+              } @else {
+                <span class="initial">{{ item.title.charAt(0) }}</span>
+              }
+              <button class="corner icon-btn" type="button" [class.fav]="item.favourite"
+                [attr.aria-label]="item.favourite ? 'Unmark favourite' : 'Mark favourite'" (click)="toggleFav(item)">
+                <app-icon name="heart" [size]="16" />
+              </button>
+              <span class="tag chip">
+                <span class="dot" [style.background]="theme[v.list.occasion].dot"></span>
+                @if (item.bought_elsewhere) { Got it } @else { {{ priority(item.priority) }}@if (item.quantity > 1) { · ×{{ item.quantity }} } }
+              </span>
+            </div>
+            <div class="meta">
+              <span class="brand">{{ shop(item.url) }}</span>
+              @if (item.price !== null) { <span class="price">{{ item.price | currency: (item.currency ?? 'USD') }}</span> }
+            </div>
+            <span class="title">{{ item.title }}</span>
+            @if (item.notes) { <span class="note">{{ item.notes }}</span> }
+            @if (item.reserved_quantity !== null && item.reserved_quantity > 0) {
+              <span class="note reserved">
+                Reserved {{ item.reserved_quantity }}/{{ item.quantity }}
+                @for (r of item.reservations ?? []; track r.created_at) { · {{ r.name }}@if (r.message) {: “{{ r.message }}”} }
+              </span>
+            }
+            <div class="actions">
+              <button class="icon-btn" type="button" aria-label="Edit" (click)="editing.set(item)"><app-icon name="pencil" [size]="14" /></button>
+              @if (item.url) {
+                <a class="icon-btn" [href]="item.url" target="_blank" rel="noopener" aria-label="Open in shop"><app-icon name="external" [size]="14" /></a>
+              }
+              <button class="icon-btn" type="button" [disabled]="i === 0" aria-label="Move up" (click)="move(i, -1)"><app-icon name="arrow-up" [size]="14" /></button>
+              <button class="icon-btn" type="button" [disabled]="last" aria-label="Move down" (click)="move(i, 1)"><app-icon name="arrow-down" [size]="14" /></button>
+              <button class="icon-btn" type="button" [attr.aria-label]="item.bought_elsewhere ? 'Mark as still wanted' : 'Mark as received'" (click)="toggleBought(item)">
+                <app-icon name="check" [size]="14" />
+              </button>
+              <button class="icon-btn danger" type="button" aria-label="Remove" (click)="remove(item)"><app-icon name="trash" [size]="14" /></button>
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (editing(); as item) {
+        <div class="overlay" (click)="editing.set(null)">
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="edit-title" (click)="$event.stopPropagation()">
+            <div class="dialog-head">
+              <h2 id="edit-title">Edit this wish</h2>
+              <button class="close-btn" type="button" aria-label="Close" (click)="editing.set(null)"><app-icon name="x" [size]="20" /></button>
+            </div>
+            <app-item-form [initial]="item" submitLabel="Save changes" (save)="saveEdit(item, $event)" (cancel)="editing.set(null)" />
+          </div>
+        </div>
+      }
+
       @if (showSettings()) {
-        <form class="card stack settings" (ngSubmit)="saveSettings()">
-          <h2>List settings</h2>
-          <label>Name <input name="title" [(ngModel)]="settings.title" required maxlength="120" /></label>
-          <label>Description <textarea name="desc" rows="2" [(ngModel)]="settings.description" maxlength="2000"></textarea></label>
-          <div class="grid-2">
-            <label>
-              Occasion
-              <select name="occasion" [(ngModel)]="settings.occasion">
-                @for (o of occasions; track o.value) {
-                  <option [value]="o.value">{{ o.label }}</option>
-                }
-              </select>
-            </label>
-            <label>Date <input name="date" type="date" [(ngModel)]="settings.event_date" /></label>
+        <div class="overlay" (click)="showSettings.set(false)">
+          <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"
+            (click)="$event.stopPropagation()" (ngSubmit)="saveSettings()">
+            <div class="dialog-head">
+              <h2 id="settings-title">List settings</h2>
+              <button class="close-btn" type="button" aria-label="Close" (click)="showSettings.set(false)"><app-icon name="x" [size]="20" /></button>
+            </div>
+            <label>Name <input name="title" [(ngModel)]="settings.title" required maxlength="120" /></label>
+            <label>Description <textarea name="desc" rows="2" [(ngModel)]="settings.description" maxlength="2000"></textarea></label>
+            <div class="grid-2">
+              <label>
+                Occasion
+                <select name="occasion" [(ngModel)]="settings.occasion">
+                  @for (o of occasions; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                </select>
+              </label>
+              <label>Date <input name="date" type="date" [(ngModel)]="settings.event_date" /></label>
+            </div>
             <label>
               Who can open the link
               <select name="vis" [(ngModel)]="settings.visibility">
@@ -85,117 +162,51 @@ import { environment } from '../../environments/environment';
                 <option value="private">Only people I add</option>
               </select>
             </label>
-          </div>
-          <label class="check">
-            <input type="checkbox" name="surprise" [(ngModel)]="settings.surprise_mode" />
-            Surprise mode: hide from me what has been reserved
-          </label>
-          <label>
-            Delivery address (shown only to someone right after they reserve)
-            <textarea name="addr" rows="2" [(ngModel)]="settings.delivery_address" maxlength="500"></textarea>
-          </label>
-          <label>
-            Group gift link (PayPal pool, GoFundMe…)
-            <input name="pool" type="url" [(ngModel)]="settings.group_gift_url" placeholder="https://" />
-          </label>
-          <div class="row">
-            <button class="btn" type="submit">Save settings</button>
-            <button class="btn btn-ghost" type="button" (click)="toggleArchive()">
-              {{ v.list.archived_at ? 'Restore list' : 'Archive and reveal gifts' }}
-            </button>
-            <button class="link danger" type="button" (click)="deleteList()">Delete list</button>
-          </div>
-        </form>
-      }
-
-      @if (!v.list.archived_at) {
-        <form class="add card" (ngSubmit)="resolve()">
-          <input name="url" type="url" [(ngModel)]="addUrl" placeholder="Paste a link from any shop" aria-label="Product link" />
-          <button class="btn" type="submit" [disabled]="resolving() || !addUrl.trim()">
-            {{ resolving() ? 'Looking it up…' : 'Add' }}
-          </button>
-          <button class="btn btn-ghost" type="button" (click)="startManual()">Add without a link</button>
-        </form>
-      }
-
-      @if (draft(); as d) {
-        <app-item-form [initial]="d" [note]="draftNote()" (save)="addItem($event)" (cancel)="draft.set(null)" />
-      }
-
-      @if (v.items.length === 0 && !draft()) {
-        <div class="card empty muted">
-          Your list is empty. Paste a link above, or install the extension to save things as you browse.
+            <label class="check">
+              <input type="checkbox" name="surprise" [(ngModel)]="settings.surprise_mode" />
+              Surprise mode: hide from me what’s been reserved
+            </label>
+            <label>
+              Delivery address
+              <textarea name="addr" rows="2" [(ngModel)]="settings.delivery_address" maxlength="500"></textarea>
+              <span class="hint">Shown only to someone right after they reserve.</span>
+            </label>
+            <label>
+              Group gift link
+              <input name="pool" type="url" [(ngModel)]="settings.group_gift_url" placeholder="PayPal pool, GoFundMe…" />
+            </label>
+            <button class="btn btn-olive btn-block" type="submit">Save settings</button>
+            <div class="row spread">
+              <button class="text-btn" type="button" (click)="toggleArchive()">
+                {{ v.list.archived_at ? 'Restore list' : 'Archive and reveal gifts' }}
+              </button>
+              <button class="text-btn danger" type="button" (click)="deleteList()"><app-icon name="trash" [size]="14" /> Delete list</button>
+            </div>
+          </form>
         </div>
       }
-
-      <div class="cards items">
-        @for (item of v.items; track item.id; let i = $index, last = $last) {
-          @if (editingId() === item.id) {
-            <div class="edit-span">
-              <app-item-form [initial]="item" submitLabel="Save" (save)="saveEdit(item, $event)" (cancel)="editingId.set(null)" />
-            </div>
-          } @else {
-            <article class="card item-card">
-              <div class="thumb">
-                @if (item.image_url) {
-                  <img [src]="item.image_url" alt="" loading="lazy" referrerpolicy="no-referrer" />
-                } @else {
-                  {{ item.title.charAt(0) }}
-                }
-              </div>
-              <div class="body">
-                <div class="chips">
-                  @if (item.favourite) { <span class="chip accent">Favourite</span> }
-                  <span class="chip">{{ priority(item.priority) }}</span>
-                  @if (item.quantity > 1) { <span class="chip">× {{ item.quantity }}</span> }
-                  @if (item.bought_elsewhere) { <span class="chip good">Bought</span> }
-                </div>
-                <span class="title">{{ item.title }}</span>
-                @if (item.price !== null) {
-                  <span>{{ item.price | currency: (item.currency ?? 'USD') }}</span>
-                }
-                @if (item.notes) { <span class="muted small">{{ item.notes }}</span> }
-                @if (item.reserved_quantity !== null && item.reserved_quantity > 0) {
-                  <span class="small reserved-by">
-                    Reserved {{ item.reserved_quantity }}/{{ item.quantity }}
-                    @for (r of item.reservations ?? []; track r.created_at) {
-                      · {{ r.name }}@if (r.message) {: “{{ r.message }}”}
-                    }
-                  </span>
-                }
-              </div>
-              <div class="actions small">
-                @if (item.url) { <a [href]="item.url" target="_blank" rel="noopener">Open</a> }
-                <button class="link" type="button" (click)="editingId.set(item.id)">Edit</button>
-                <button class="link" type="button" (click)="toggleBought(item)">{{ item.bought_elsewhere ? 'Not bought' : 'Got it' }}</button>
-                <button class="link" type="button" [disabled]="i === 0" (click)="move(i, -1)" aria-label="Move up">↑</button>
-                <button class="link" type="button" [disabled]="last" (click)="move(i, 1)" aria-label="Move down">↓</button>
-                <button class="link danger" type="button" (click)="remove(item)">Remove</button>
-              </div>
-            </article>
-          }
-        }
-      </div>
     } @else if (!error()) {
       <p class="muted">Loading…</p>
     }
   `,
   styles: `
-    .head { display: grid; gap: 16px; grid-template-columns: 1fr minmax(260px, 360px); align-items: start; margin: 12px 0; }
-    @media (max-width: 720px) { .head { grid-template-columns: 1fr; } }
-    .share { display: grid; gap: 8px; padding: 14px; }
-    .share input { flex: 1; min-width: 0; font-size: 0.85rem; }
-    .share .row { flex-wrap: nowrap; }
-    .settings { margin: 16px 0; }
-    .add { display: flex; gap: 8px; padding: 12px; margin: 16px 0; flex-wrap: wrap; }
-    .add input { flex: 1; min-width: 220px; }
-    .items { margin-top: 16px; }
-    .edit-span { grid-column: 1 / -1; }
-    .empty { text-align: center; padding: 32px; }
-    .reserved-by { color: var(--good); }
+    .crumb { text-decoration: none; }
+    .crumb:hover { color: var(--accent); }
+    .status { gap: 6px; }
+    .share {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 8px 8px 14px; margin-bottom: 24px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    }
+    .share input { flex: 1; min-width: 180px; border: 0; padding: 6px 4px; background: none; font-size: 0.875rem; color: var(--muted); }
+    .share input:focus { outline: none; }
+    .fav { color: var(--accent); }
+    .danger:hover { color: var(--danger); }
+    .reserved { color: var(--good); }
+    .banner app-icon { margin-top: 1px; color: var(--good); }
   `,
 })
 export class ListEditorPage {
+  protected readonly ui = inject(UiService);
   private readonly lists = inject(ListsService);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
@@ -206,32 +217,29 @@ export class ListEditorPage {
   readonly add = input<string>();
 
   protected readonly occasions = OCCASIONS;
+  protected readonly theme = OCCASION_THEME;
   protected readonly label = occasionLabel;
+  protected readonly shop = shopName;
   protected readonly view = signal<EditorView | null>(null);
   protected readonly error = signal('');
-  protected readonly resolving = signal(false);
-  protected readonly draft = signal<ItemDraft | null>(null);
-  protected readonly draftNote = signal('');
-  protected readonly editingId = signal<string | null>(null);
+  protected readonly editing = signal<EditorItem | null>(null);
   protected readonly showSettings = signal(false);
   protected readonly copied = signal(false);
   protected readonly shareUrl = computed(() => `${environment.siteUrl}/l/${this.view()?.list.share_token ?? ''}`);
-
-  protected addUrl = '';
   protected settings: Partial<WishList> = {};
 
   constructor() {
     effect(() => {
       const id = this.id();
+      this.ui.changed();
       untracked(() => void this.load(id));
     });
     effect(() => {
       const add = this.add();
       if (add && this.view()) {
         untracked(() => {
-          this.addUrl = add;
           void this.router.navigate([], { queryParams: { add: null }, queryParamsHandling: 'merge', replaceUrl: true });
-          void this.resolve();
+          this.ui.openAddGift({ listId: this.id(), url: add });
         });
       }
     });
@@ -245,71 +253,37 @@ export class ListEditorPage {
     try {
       const v = await this.lists.getForEditor(id);
       this.view.set(v);
-      this.settings = { ...v.list };
+      this.error.set('');
       this.title.setTitle(`${v.list.title} · WNTD`);
     } catch (e) {
       this.error.set(friendlyError(e));
     }
   }
 
-  async resolve() {
-    const url = this.addUrl.trim();
-    if (!url) return;
-    this.resolving.set(true);
-    this.error.set('');
-    try {
-      const p = await this.lists.resolveUrl(url);
-      this.draftNote.set(
-        p.confidence === 'low'
-          ? 'We couldn’t read the details from this shop. Fill in what you know; the link is saved.'
-          : p.price === undefined
-            ? 'We found the item but not its price. Add it if you like.'
-            : '',
-      );
-      this.draft.set(
-        emptyDraft({
-          title: p.title ?? '',
-          url,
-          image_url: p.image ?? null,
-          price: p.price ?? null,
-          currency: p.currency ?? null,
-        }),
-      );
-    } catch (e) {
-      // Resolver down or rate limited: never block adding.
-      this.draftNote.set(`Couldn’t look this link up (${friendlyError(e)}). Fill in the details yourself.`);
-      this.draft.set(emptyDraft({ url }));
-    } finally {
-      this.resolving.set(false);
-    }
+  /** Reload this list and the sidebar counts. */
+  private async refresh() {
+    await Promise.all([this.load(), this.lists.refreshMine()]);
   }
 
-  startManual() {
-    this.draftNote.set('');
-    this.draft.set(emptyDraft());
-  }
-
-  async addItem(d: ItemDraft) {
-    try {
-      const position = (this.view()?.items.length ?? 0);
-      await this.lists.addItem(this.id(), d, position);
-      this.draft.set(null);
-      this.addUrl = '';
-      await this.load();
-    } catch (e) {
-      this.error.set(friendlyError(e));
-    }
+  openSettings() {
+    this.settings = { ...this.view()!.list };
+    this.showSettings.set(true);
   }
 
   async saveEdit(item: EditorItem, d: ItemDraft) {
     try {
       const { product_id: _ignored, ...patch } = d;
       await this.lists.updateItem(item.id, patch);
-      this.editingId.set(null);
+      this.editing.set(null);
       await this.load();
     } catch (e) {
       this.error.set(friendlyError(e));
     }
+  }
+
+  async toggleFav(item: EditorItem) {
+    await this.lists.updateItem(item.id, { favourite: !item.favourite });
+    await this.load();
   }
 
   async toggleBought(item: EditorItem) {
@@ -320,7 +294,7 @@ export class ListEditorPage {
   async remove(item: EditorItem) {
     if (!confirm(`Remove “${item.title}” from this list?`)) return;
     await this.lists.deleteItem(item.id);
-    await this.load();
+    await this.refresh();
   }
 
   async move(index: number, delta: number) {
@@ -351,7 +325,7 @@ export class ListEditorPage {
         group_gift_url: s.group_gift_url?.trim() || null,
       });
       this.showSettings.set(false);
-      await this.load();
+      await this.refresh();
     } catch (e) {
       this.error.set(friendlyError(e));
     }
@@ -360,12 +334,14 @@ export class ListEditorPage {
   async toggleArchive() {
     const archived = !!this.view()?.list.archived_at;
     await this.lists.updateList(this.id(), { archived_at: archived ? null : new Date().toISOString() });
-    await this.load();
+    this.showSettings.set(false);
+    await this.refresh();
   }
 
   async deleteList() {
     if (!confirm('Delete this list and everything on it? This can’t be undone.')) return;
     await this.lists.deleteList(this.id());
+    await this.lists.refreshMine();
     await this.router.navigateByUrl('/lists');
   }
 }
