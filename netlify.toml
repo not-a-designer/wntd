@@ -11,6 +11,11 @@
 
 [build.environment]
   NODE_VERSION = "24"
+  # These values are public by design: the Supabase URL and *publishable* key ship in the
+  # app's JavaScript, and Row Level Security protects the data. Netlify's secrets scanning
+  # would otherwise fail the build when it finds them in environment.prod.ts and the bundle.
+  # Never put a secret (sb_secret_ / service_role) key in SUPABASE_KEY.
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,SUPABASE_KEY,SITE_URL"
 
 # Angular server-side rendering (shared list pages, SEO) runs as a Netlify edge function.
 [[plugins]]
