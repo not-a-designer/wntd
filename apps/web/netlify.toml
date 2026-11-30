@@ -1,0 +1,13 @@
+# Netlify site settings: Base directory = apps/web (the Angular app). Leave Package directory empty.
+# npm finds the workspace root from here, so the monorepo installs normally.
+# Set SUPABASE_URL and SUPABASE_KEY under Site configuration > Environment variables.
+[build]
+  command = "npm run build"
+  publish = "dist/web/browser"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Angular server-side rendering (shared list pages, SEO) runs as a Netlify edge function.
+[[plugins]]
+  package = "@netlify/angular-runtime"

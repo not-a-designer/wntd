@@ -55,6 +55,18 @@ npx supabase functions deploy resolve-url
 
 `reserve-item` runs without the gateway's JWT check because guests have no account; it never uses the service role to reserve, only to read the reservation back for the email.
 
+## Deploy (Netlify + Supabase)
+
+The web app deploys to Netlify with server-side rendering (an edge function via `@netlify/angular-runtime`). Settings live in `apps/web/netlify.toml`.
+
+1. **Supabase project** (once): `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase db push`.
+2. **Edge functions and secrets**: see Emails above.
+3. **Netlify site**: import the GitHub repo, set **Base directory** to `apps/web` and leave Package directory empty. Build command and publish directory come from `netlify.toml`.
+4. **Netlify environment variables**: `SUPABASE_URL` and `SUPABASE_KEY` (publishable key). `SITE_URL` is optional; it defaults to the site's Netlify address. `scripts/write-env.mjs` turns these into `environment.prod.ts` at build time.
+5. **Supabase Auth**: in the dashboard under Authentication > URL Configuration, set Site URL to the Netlify address and add `https://<your-site>/**` to the redirect URLs.
+
+To try a production build locally: `cd apps/web` then `npx netlify-cli build --offline` with the three variables set.
+
 ## Tests
 
 ```powershell
