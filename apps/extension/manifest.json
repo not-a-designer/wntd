@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "WNTD: save to wishlist",
+  "short_name": "WNTD",
+  "version": "0.1.0",
+  "description": "Save the product you're looking at to your WNTD wishlist in one click.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Save to WNTD",
+    "default_icon": { "48": "icons/icon-72.png", "128": "icons/icon-128.png" }
+  },
+  "icons": { "48": "icons/icon-72.png", "128": "icons/icon-128.png" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "browser_specific_settings": {
+    "gecko": { "id": "extension@wntd.app", "strict_min_version": "128.0" }
+  }
+}

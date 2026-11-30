@@ -1,0 +1,20 @@
+{
+  "name": "@wntd/extractor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turns a product page (HTML string or live DOM) into structured product data. Runs in browsers, Deno and Node.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "sync:supabase": "node scripts/sync-supabase.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

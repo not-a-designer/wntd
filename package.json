@@ -1,0 +1,22 @@
+{
+  "name": "wntd",
+  "private": true,
+  "description": "WNTD: share wishlists from any shop. Angular web app, browser extension, Supabase backend.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test -w @wntd/extractor",
+    "web": "npm run start -w web",
+    "build:web": "npm run build -w web",
+    "build:extension": "npm run build -w @wntd/extension",
+    "db:start": "npx supabase start",
+    "db:reset": "npx supabase db reset",
+    "db:test": "npx supabase test db",
+    "fn:serve": "npx supabase functions serve resolve-url --no-verify-jwt"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

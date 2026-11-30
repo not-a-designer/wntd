@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.angular/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+# Real environment files hold project URLs and keys: keep them local.
+# Copy the *.example.ts files to start (see README).
+apps/web/src/environments/*
+!apps/web/src/environments/*.example.ts
+supabase/.branches/
+supabase/.temp/
+.DS_Store
+Thumbs.db

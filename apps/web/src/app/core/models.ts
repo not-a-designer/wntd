@@ -1,0 +1,141 @@
+export type Occasion = 'birthday' | 'christmas' | 'wedding' | 'baby' | 'housewarming' | 'graduation' | 'other';
+export type Visibility = 'private' | 'link' | 'public';
+
+export const OCCASIONS: { value: Occasion; label: string }[] = [
+  { value: 'birthday', label: 'Birthday' },
+  { value: 'christmas', label: 'Christmas' },
+  { value: 'wedding', label: 'Wedding' },
+  { value: 'baby', label: 'Baby' },
+  { value: 'housewarming', label: 'Housewarming' },
+  { value: 'graduation', label: 'Graduation' },
+  { value: 'other', label: 'Just because' },
+];
+
+export const PRIORITIES = [
+  { value: 1, label: 'Must have' },
+  { value: 2, label: 'Would love' },
+  { value: 3, label: 'Nice to have' },
+] as const;
+
+export interface WishList {
+  id: string;
+  owner_id: string;
+  title: string;
+  description: string | null;
+  occasion: Occasion;
+  event_date: string | null;
+  visibility: Visibility;
+  surprise_mode: boolean;
+  share_token: string;
+  cover_url: string | null;
+  group_gift_url: string | null;
+  delivery_address: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Fields a person edits on an item. */
+export interface ItemDraft {
+  title: string;
+  url: string | null;
+  image_url: string | null;
+  price: number | null;
+  currency: string | null;
+  notes: string | null;
+  quantity: number;
+  priority: number;
+  similar_ok: boolean;
+  second_hand_ok: boolean;
+  favourite: boolean;
+  product_id?: string | null;
+}
+
+export interface Item extends ItemDraft {
+  id: string;
+  list_id: string;
+  bought_elsewhere: boolean;
+  position: number;
+  created_at: string;
+}
+
+export interface ReservationInfo {
+  name: string;
+  quantity: number;
+  message: string | null;
+  created_at: string;
+}
+
+export interface EditorItem extends Item {
+  /** null while surprise mode hides it from the owner. */
+  reserved_quantity: number | null;
+  reservations: ReservationInfo[] | null;
+}
+
+export interface EditorView {
+  list: WishList;
+  items: EditorItem[];
+  is_owner: boolean;
+  surprise_hidden: boolean;
+  reservation_count: number | null;
+}
+
+export interface SharedItem {
+  id: string;
+  title: string;
+  url: string | null;
+  image_url: string | null;
+  price: number | null;
+  currency: string | null;
+  notes: string | null;
+  quantity: number;
+  priority: number;
+  similar_ok: boolean;
+  second_hand_ok: boolean;
+  favourite: boolean;
+  bought_elsewhere: boolean;
+  reserved_quantity: number | null;
+  my_reservation: { id: string; quantity: number; cancel_token: string } | null;
+}
+
+export interface SharedView {
+  list: {
+    id: string;
+    title: string;
+    description: string | null;
+    occasion: Occasion;
+    event_date: string | null;
+    cover_url: string | null;
+    group_gift_url: string | null;
+    archived: boolean;
+    has_delivery_address: boolean;
+    owner_name: string | null;
+  };
+  items: SharedItem[];
+  viewer_is_owner: boolean;
+  surprise_hidden: boolean;
+}
+
+export interface ReserveResult {
+  reservation_id: string;
+  cancel_token: string;
+  delivery_address: string | null;
+}
+
+/** What resolve-url returns (mirrors @wntd/extractor ProductData). */
+export interface ResolvedProduct {
+  canonicalUrl: string;
+  domain: string;
+  title?: string;
+  description?: string;
+  brand?: string;
+  image?: string;
+  price?: number;
+  currency?: string;
+  source: string;
+  confidence: 'high' | 'medium' | 'low';
+}
+
+export function occasionLabel(o: Occasion): string {
+  return OCCASIONS.find((x) => x.value === o)?.label ?? 'Wishlist';
+}

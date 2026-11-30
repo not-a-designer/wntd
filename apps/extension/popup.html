@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>WNTD</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header><strong class="brand">WNTD</strong></header>
+
+    <section id="view-loading">Reading this page…</section>
+
+    <section id="view-signin" hidden>
+      <form id="signin-form">
+        <p>Sign in to save things to your wishlists.</p>
+        <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">Sign in</button>
+        <p id="signin-error" class="error" role="alert"></p>
+        <p class="muted">New here? <a id="signup-link" target="_blank" rel="noopener">Create an account</a></p>
+      </form>
+    </section>
+
+    <section id="view-save" hidden>
+      <form id="save-form">
+        <div class="product">
+          <img id="image" alt="" referrerpolicy="no-referrer" />
+          <div class="fields">
+            <label>Item <input id="title" required maxlength="300" /></label>
+            <label>Price <span class="price"><input id="price" type="number" min="0" step="0.01" /> <span id="currency"></span></span></label>
+          </div>
+        </div>
+        <p id="hint" class="muted" hidden>We couldn't read this page's details. Type a name and we'll save the link.</p>
+        <label>Notes <input id="notes" maxlength="1000" placeholder="Size, colour…" /></label>
+        <label>List <select id="list" required></select></label>
+        <p id="no-lists" class="muted" hidden>You have no lists yet. <a id="new-list-link" target="_blank" rel="noopener">Make one</a>, then come back.</p>
+        <button id="save-btn" type="submit">Save to list</button>
+        <button id="signout" type="button" class="link">Sign out</button>
+      </form>
+    </section>
+
+    <section id="view-done" hidden>
+      <p><strong>Saved.</strong></p>
+      <a id="open-list" class="button" target="_blank" rel="noopener">Open the list</a>
+    </section>
+
+    <section id="view-error" hidden>
+      <p id="error-text" class="error"></p>
+      <button id="retry" type="button">Try again</button>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
